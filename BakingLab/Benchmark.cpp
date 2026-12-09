@@ -127,6 +127,15 @@ bool ParseCommandLine(const wchar* commandLine)
             Options.TimeoutSeconds = float(ToInt(value, int32(Options.TimeoutSeconds)));
         else if(key == L"label")
             Options.Label = value;
+        else if(key == L"bvh")
+        {
+            if(value == L"dynamic")
+                Options.BVHMode = 1;
+            else if(value == L"highq")
+                Options.BVHMode = 2;
+            else
+                Options.BVHMode = 0;
+        }
         else if(key == L"out")
             Options.OutputPath = value;
         else if(key == L"ref")

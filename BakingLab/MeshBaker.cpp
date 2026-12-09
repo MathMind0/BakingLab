@@ -920,7 +920,16 @@ static void BuildBVH(const Model& model, BVHData& bvhData, ID3D11Device* d3dDevi
         rtcDeleteScene(bvhData.Scene);
         bvhData.Scene = nullptr;
     }
-    bvhData.Scene = rtcDeviceNewScene(device, RTC_SCENE_DYNAMIC, RTC_INTERSECT1);
+    // The geometry is uploaded once and never modified after rtcCommit, so the scene can be
+    // flagged static. The build mode is switchable from the benchmark so the traversal cost of
+    // each acceleration structure can be compared. @SStudio paultang
+    RTCSceneFlags sceneFlags = RTC_SCENE_STATIC;
+    if(Benchmark::Options.BVHMode == 1)
+        sceneFlags = RTC_SCENE_DYNAMIC;
+    else if(Benchmark::Options.BVHMode == 2)
+        sceneFlags = RTCSceneFlags(uint32(RTC_SCENE_STATIC) | uint32(RTC_SCENE_HIGH_QUALITY));
+
+    bvhData.Scene = rtcDeviceNewScene(device, sceneFlags, RTC_INTERSECT1);
     bvhData.Device = device;
 
     // Count the total number of vertices and triangles
