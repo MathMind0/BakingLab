@@ -16,6 +16,10 @@
     <Keyword>Win32Proj</Keyword>
     <ProjectName>BakingLab</ProjectName>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!-- @SStudio paultang: the machine-wide %LOCALAPPDATA%\vcpkg\vcpkg.user.props auto-injects
+         G:\vcpkg\...\lib\*.lib, which hijacks assimp to the vcpkg build and breaks runtime
+         (assimp-vc143-mt.dll). This repo ships its own Assimp 3.1.1, so opt this project out. -->
+    <VcpkgEnabled>false</VcpkgEnabled>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
