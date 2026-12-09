@@ -81,7 +81,7 @@ VSOutput VS(in VSInput input)
 PSOutput PS(in PSInput input)
 {
     float width = length(ddx(input.PositionWS));
-    float height = length(ddx(input.PositionWS));
+    float height = length(ddy(input.PositionWS));
 
 	// Output the vertex data + coverage
     PSOutput output;

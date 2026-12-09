@@ -1192,7 +1192,6 @@ static void ExtractBakePoints(const BakeInputData& bakeInput, std::vector<BakePo
                 bakePoint.Size = Float2(positions[x].w, normals[x].w);
                 bakePoint.Coverage = coverage[x];
                 bakePoint.TexelPos = Uint2(x, y);
-                bakePoints.push_back(bakePoint);
             }
             else
             {
