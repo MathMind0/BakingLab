@@ -679,7 +679,7 @@ public class Settings
 
         [HelpText("The square root of the number of sample rays to use for baking GI")]
         [MinValue(1)]
-        [MaxValue(100)]
+        [MaxValue(400)]
         [UseAsShaderConstant(false)]
         [DisplayName("Sqrt Num Samples")]
         int NumBakeSamples = 25;

@@ -12,6 +12,8 @@
 
 #include "MeshBaker.h"
 
+#include "Benchmark.h"
+
 #include <Graphics/Model.h>
 #include <Utility.h>
 #include <Graphics/GraphicsTypes.h>
@@ -635,6 +637,12 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
     const uint64 batchIdx = InterlockedIncrement64(context.CurrBatch) - 1;
     if(batchIdx >= context.CurrNumBatches)
         return false;
+
+    // Benchmark runs must be reproducible across runs, so the deep bounce RNG is reseeded per
+    // batch instead of per thread. Threads pick up batches dynamically, so a per thread stream
+    // would make the result depend on scheduling. @SStudio paultang
+    if(Benchmark::Options.Enabled)
+        context.RandomGenerator.SetSeed(Benchmark::Options.Seed + uint32(batchIdx));
 
     // Are we baking one sample per texel and progessively integrating, or are we going to
     // fully compute the final baked texel value and flood fill the neighbors?
@@ -1505,6 +1513,10 @@ void MeshBaker::Initialize(const BakeInputData& inputData)
     numThreads = GetNumThreads();
     renderSamples.resize(numThreads);
     bakeSamples.resize(numThreads);
+
+    // Deterministic integration sample sets for benchmark runs @SStudio paultang
+    if(Benchmark::Options.Enabled)
+        rng.SetSeed(Benchmark::Options.Seed);
 
     for(uint64 i = 0; i < numThreads; ++i)
     {

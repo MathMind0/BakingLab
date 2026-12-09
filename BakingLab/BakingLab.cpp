@@ -496,6 +496,8 @@ void BakingLab::Initialize()
 {
     App::Initialize();
 
+    ApplyBenchmarkSettings();
+
     ID3D11DevicePtr device = deviceManager.Device();
     ID3D11DeviceContextPtr deviceContext = deviceManager.ImmediateContext();
 
@@ -577,8 +579,101 @@ void BakingLab::CreateRenderTargets()
     meshRenderer.OnResize(width, height);
 }
 
+// Applies the command line benchmark configuration once the settings system exists @SStudio paultang
+void BakingLab::ApplyBenchmarkSettings()
+{
+    if(benchOptions.Enabled == false)
+        return;
+
+    AppSettings::CurrentScene.SetValue(Scenes(benchOptions.SceneIdx));
+    AppSettings::LightMapResolution.SetValue(benchOptions.LightMapResolution);
+    AppSettings::NumBakeSamples.SetValue(benchOptions.SqrtNumSamples);
+    AppSettings::BakeMode.SetValue(BakeModes(benchOptions.BakeModeIdx));
+    AppSettings::SolveMode.SetValue(SolveModes(benchOptions.SolveModeIdx));
+    AppSettings::BakeSampleMode.SetValue(SampleModes(benchOptions.SampleModeIdx));
+    AppSettings::ShowGroundTruth.SetValue(false);
+    AppSettings::ShowBakeDataVisualizer.SetValue(false);
+    AppSettings::EnableTemporalAA.SetValue(false);
+
+    if(benchOptions.Label.empty() == false)
+        printf("[bench] label=%ws\n", benchOptions.Label.c_str());
+
+    printf("[bench] config scene=%d lightmap=%d sqrt_samples=%d mode=%d solve=%d sampler=%d seed=%u\n",
+           benchOptions.SceneIdx, benchOptions.LightMapResolution, benchOptions.SqrtNumSamples,
+           benchOptions.BakeModeIdx, benchOptions.SolveModeIdx, benchOptions.SampleModeIdx,
+           benchOptions.Seed);
+
+    printf("[bench] paths out='%ws' ref='%ws' timeout=%.0f\n", benchOptions.OutputPath.c_str(),
+           benchOptions.ReferencePath.c_str(), benchOptions.TimeoutSeconds);
+}
+
+// Drives the unattended bake to completion, then reports timing and quality @SStudio paultang
+void BakingLab::UpdateBenchmark(const MeshBakerStatus& status)
+{
+    if(benchStarted == false)
+    {
+        benchStarted = true;
+        benchStartTime = std::chrono::steady_clock::now();
+    }
+
+    if(benchReported)
+        return;
+
+    const float elapsed = std::chrono::duration<float>(std::chrono::steady_clock::now() - benchStartTime).count();
+
+    const bool complete = status.BakeProgress >= 0.999f;
+    if(complete == false && elapsed < benchOptions.TimeoutSeconds)
+        return;
+
+    benchReported = true;
+
+    const uint32 lightMapSize = uint32(meshBaker.currLightMapSize);
+    const uint32 basisCount = uint32(AppSettings::BasisCount(meshBaker.currBakeMode));
+
+    LightMapView view;
+    view.Width = lightMapSize;
+    view.Height = lightMapSize;
+    view.NumSlices = Min(basisCount, uint32(AppSettings::MaxBasisCount));
+    for(uint32 i = 0; i < view.NumSlices; ++i)
+        view.Slices[i] = meshBaker.bakeResults[i].Data();
+
+    if(complete)
+    {
+        printf("[bench] RESULT status=ok seconds=%.3f lightmap=%u basis=%u sqrt_samples=%d\n",
+               elapsed, lightMapSize, basisCount, AppSettings::NumBakeSamples.Value());
+        Benchmark::ReportQuality(view, benchOptions.ReferencePath.empty() ? nullptr
+                                                                        : benchOptions.ReferencePath.c_str());
+    }
+    else
+    {
+        printf("[bench] RESULT status=timeout seconds=%.3f progress=%.3f\n", elapsed, status.BakeProgress);
+        returnCode = 2;
+    }
+
+    if(complete && benchOptions.OutputPath.empty() == false)
+    {
+        if(Benchmark::SaveLightMap(benchOptions.OutputPath.c_str(), view))
+            printf("[bench] wrote '%ws'\n", benchOptions.OutputPath.c_str());
+        else
+            printf("[bench] failed to write '%ws'\n", benchOptions.OutputPath.c_str());
+    }
+
+    fflush(stdout);
+    Exit();
+}
+
 void BakingLab::Update(const Timer& timer)
 {
+    if(benchOptions.Enabled)
+    {
+        // Benchmark runs are unattended: the camera stays fixed and all input is ignored
+        camera.SetFieldOfView(AppSettings::VerticalFOV(camera.AspectRatio()));
+        unJitteredCamera = camera;
+        jitterOffset = Float2(0.0f);
+        meshRenderer.Update(camera, jitterOffset);
+        return;
+    }
+
     AppSettings::UpdateUI();
 
     if(AppSettings::LoadLightSettings)
@@ -690,6 +785,12 @@ void BakingLab::Render(const Timer& timer)
 
     MeshBakerStatus status = meshBaker.Update(unJitteredCamera, colorTargetMSAA.Width, colorTargetMSAA.Height,
                                               context, &sceneModels[AppSettings::CurrentScene]);
+
+    if(benchOptions.Enabled)
+    {
+        UpdateBenchmark(status);
+        return;
+    }
 
     if(AppSettings::ShowGroundTruth)
     {
@@ -1128,6 +1229,20 @@ static void GenerateSHGGXProjectionTable()
     WriteStringAsFile(L"SH_GGX_Proj.csv", output);
 }
 
+// Enables the unattended benchmark path; must run before App::Run @SStudio paultang
+void BakingLab::ConfigureBenchmark(const BenchmarkOptions& options)
+{
+    benchOptions = options;
+
+    if(benchOptions.Enabled == false)
+        return;
+
+    // Keep the run fully scriptable: no visible window, and reuse the inherited stdout so the
+    // caller can redirect the report to a file instead of allocating a separate console. @SStudio paultang
+    showWindow = false;
+    createConsole = false;
+}
+
 int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow)
 {
     // GenerateGaussianIrradianceTable(4.0f, L"SG_Irradiance_4.0.txt");
@@ -1136,5 +1251,9 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmd
     // GenerateSHGGXProjectionTable();
 
     BakingLab app;
+
+    if(Benchmark::ParseCommandLine(lpCmdLine))
+        app.ConfigureBenchmark(Benchmark::Options);
+
     app.Run();
 }

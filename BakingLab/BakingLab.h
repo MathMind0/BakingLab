@@ -25,6 +25,9 @@
 #include "PostProcessor.h"
 #include "MeshRenderer.h"
 #include "MeshBaker.h"
+#include "Benchmark.h"
+
+#include <chrono>
 
 using namespace SampleFramework11;
 
@@ -102,7 +105,19 @@ protected:
     void RenderHUD(const Timer& timer, float groundTruthProgress, float bakeProgress,
                    uint64 groundTruthSampleCount);
 
+    // Benchmark driving state @SStudio paultang
+    BenchmarkOptions benchOptions;
+    bool benchStarted = false;
+    bool benchReported = false;
+    std::chrono::steady_clock::time_point benchStartTime;
+
+    void ApplyBenchmarkSettings();
+    void UpdateBenchmark(const MeshBakerStatus& status);
+
 public:
 
     BakingLab();
+
+    // Enables the unattended benchmark path before Run() is called @SStudio paultang
+    void ConfigureBenchmark(const BenchmarkOptions& options);
 };
