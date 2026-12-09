@@ -89,7 +89,13 @@ int32 App::Run()
         TwCall(TwDefine(helpTextDefinition.c_str()));
         TwCall(TwDefine(" GLOBAL fontsize=3 "));
 
+        // Dark gray settings panel with light text for readability, fully opaque @SStudio paultang
+        TwCall(TwDefine(" Settings alpha=255 "));
+        TwCall(TwDefine(" Settings color='25 25 25' "));
+
         Settings.Initialize(tweakBar);
+
+        TwHelper::SetTextMode(tweakBar, TwHelper::TextMode::Dark);
 
         TwHelper::SetValuesWidth(Settings.TweakBar(), 120, false);
 
