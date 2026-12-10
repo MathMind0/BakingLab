@@ -140,6 +140,8 @@ bool ParseCommandLine(const wchar* commandLine)
             Options.OutputPath = value;
         else if(key == L"ref")
             Options.ReferencePath = value;
+        else if(key == L"threads")
+            Options.NumThreads = ToInt(value, 0);
     }
 
     if(Options.Enabled == false)
@@ -370,6 +372,56 @@ void ReportQuality(const LightMapView& view, const wchar* referencePath)
 
     printf("[bench] quality: rmse=%.6f rel_rmse=%.6f lum_rmse=%.6f ref_mean_lum=%.6f max_abs_err=%.6f\n",
            float(rmse), float(relRmse), float(lumRmse), float(meanLum), float(maxAbsErr));
+
+    // Low frequency error.
+    //
+    // Per texel RMSE is dominated by error the bilinear filter averages away. What actually shows up
+    // as blotches on a flat wall is the part that survives filtering, so the luminance error field is
+    // blurred with a 3x3 box and the RMS of the result is reported as low_freq_rmse.
+    // @SStudio paultang
+    {
+        const int32 width = int32(view.Width);
+        const int32 height = int32(view.Height);
+        std::vector<double> errorField(texelsPerSlice, 0.0);
+        std::vector<double> blurred(texelsPerSlice, 0.0);
+        double sumLowFreqSq = 0.0;
+
+        for(uint32 sliceIdx = 0; sliceIdx < view.NumSlices; ++sliceIdx)
+        {
+            const Float4* slice = view.Slices[sliceIdx];
+            if(slice == nullptr)
+                continue;
+
+            const Float4* refSlice = reference.data() + texelsPerSlice * sliceIdx;
+
+            for(size_t i = 0; i < texelsPerSlice; ++i)
+                errorField[i] = double(LuminanceOf(slice[i])) - double(LuminanceOf(refSlice[i]));
+
+            for(int32 y = 0; y < height; ++y)
+            {
+                for(int32 x = 0; x < width; ++x)
+                {
+                    double accum = 0.0;
+                    for(int32 dy = -1; dy <= 1; ++dy)
+                    {
+                        const int32 sy = Clamp<int32>(y + dy, 0, height - 1);
+                        for(int32 dx = -1; dx <= 1; ++dx)
+                        {
+                            const int32 sx = Clamp<int32>(x + dx, 0, width - 1);
+                            accum += errorField[size_t(sy) * size_t(width) + size_t(sx)];
+                        }
+                    }
+                    blurred[size_t(y) * size_t(width) + size_t(x)] = accum / 9.0;
+                }
+            }
+
+            for(size_t i = 0; i < texelsPerSlice; ++i)
+                sumLowFreqSq += blurred[i] * blurred[i];
+        }
+
+        const double lowFreqRmse = std::sqrt(sumLowFreqSq / double(texelsPerSlice * view.NumSlices));
+        printf("[bench] quality: low_freq_rmse=%.6f\n", float(lowFreqRmse));
+    }
 
     for(uint32 sliceIdx = 0; sliceIdx < view.NumSlices; ++sliceIdx)
     {

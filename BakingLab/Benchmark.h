@@ -40,6 +40,9 @@ struct BenchmarkOptions
     // Kept as a switch so the comparison can be repeated on other scenes.
     int32 BVHMode = 1;
 
+    // 0 keeps the automatic thread count, otherwise the bake runs with exactly this many threads
+    int32 NumThreads = 0;
+
     std::wstring Label;
     std::wstring OutputPath;
     std::wstring ReferencePath;

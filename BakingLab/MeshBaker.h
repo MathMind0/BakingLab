@@ -111,6 +111,12 @@ public:
     std::vector<BakePoint> bakePoints;
     std::vector<GutterTexel> gutterTexels;
 
+    // One spin lock per bake group. The progressive accumulators for a texel live in bakeResults
+    // and are read-modify-written by whichever thread owns the batch, so two batches touching the
+    // same group at different sample indices could overwrite each other's running average state.
+    // The lock keeps the sample order inside a group strictly sequential. @SStudio paultang
+    std::vector<LONG> groupLocks;
+
     // Read-only data shared with both bake and render threads
     BVHData sceneBVH;
     TextureData<Half4> envMap;

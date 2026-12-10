@@ -602,6 +602,9 @@ struct BakeThreadContext
     FixedArray<Float4>* BakeOutput = nullptr;
     volatile int64* CurrBatch = nullptr;
 
+    // Group locks, one per bake group @SStudio paultang
+    volatile LONG* GroupLocks = nullptr;
+
     void Init(FixedArray<Float4>* bakeOutput, const std::vector<IntegrationSamples>* samples,
               volatile int64* currBatch, const MeshBaker* meshBaker, uint64 newTag)
     {
@@ -622,6 +625,30 @@ struct BakeThreadContext
         CurrSampleMode = AppSettings::BakeSampleMode;
         CurrNumSamples = AppSettings::NumBakeSamples;
         Samples = samples;
+        GroupLocks = const_cast<LONG*>(meshBaker->groupLocks.data());
+    }
+};
+
+// Scoped spin lock on one bake group.
+//
+// The progressive accumulators of a texel live in bakeResults and are read-modify-written by the
+// thread that owns the batch. Two batches for the same group but different sample indices would
+// otherwise overwrite each other's running average state, which makes the result depend on the
+// thread schedule. The lock keeps the sample order inside a group strictly sequential.
+// @SStudio paultang
+struct GroupLock
+{
+    volatile LONG* Ptr = nullptr;
+
+    explicit GroupLock(volatile LONG* ptr) : Ptr(ptr)
+    {
+        while(InterlockedCompareExchange(Ptr, 1, 0) != 0)
+            YieldProcessor();
+    }
+
+    ~GroupLock()
+    {
+        InterlockedExchange(Ptr, 0);
     }
 };
 
@@ -657,6 +684,9 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
     const uint64 groupIdxX = groupIdx % numGroupsX;
     const uint64 groupIdxY = groupIdx / numGroupsX;
 
+    // Serialize the sample indices of a group so the progressive accumulators stay consistent
+    GroupLock groupLock(context.GroupLocks + groupIdx);
+
     const uint64 sqrtNumSamples = context.CurrNumSamples;
     const uint64 numSamplesPerTexel = sqrtNumSamples * sqrtNumSamples;
 
@@ -685,6 +715,12 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
     if(progressiveintegration)
     {
         const uint64 sampleIdx = batchIdx / numBakeGroups;
+
+        // The RNG state must not depend on which thread happens to pick up this batch, otherwise
+        // the deep bounces differ from run to run even with the group lock in place.
+        // @SStudio paultang
+        if(Benchmark::Options.Enabled)
+            context.RandomGenerator.SetSeed(Benchmark::Options.Seed + uint32(groupIdx * 7919u + sampleIdx * 104729u));
 
         // Loop over all texels in the 8x8 group, and compute 1 sample for each
         for(uint64 groupTexelIdxX = 0; groupTexelIdxX < BakeGroupSizeX; ++groupTexelIdxX)
@@ -786,6 +822,9 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
         const uint64 groupTexelIdx =  batchIdx / numBakeGroups;
         const uint64 groupTexelIdxX = groupTexelIdx % BakeGroupSizeX;
         const uint64 groupTexelIdxY = groupTexelIdx / BakeGroupSizeX;
+
+        if(Benchmark::Options.Enabled)
+            context.RandomGenerator.SetSeed(Benchmark::Options.Seed + uint32(groupIdx * 7919u + groupTexelIdx * 104729u));
 
         const uint64 texelIdxX = groupIdxX * BakeGroupSizeX + groupTexelIdxX;
         const uint64 texelIdxY = groupIdxY * BakeGroupSizeY + groupTexelIdxY;
@@ -1482,6 +1521,10 @@ static uint32 __stdcall RenderThread(void* data)
 
 static uint64 GetNumThreads()
 {
+    // The benchmark can pin the thread count to check whether results are scheduling dependent
+    if(Benchmark::Options.NumThreads > 0)
+        return uint64(Benchmark::Options.NumThreads);
+
     SYSTEM_INFO sysInfo;
     GetSystemInfo(&sysInfo);
     return std::max<uint64>(1, sysInfo.dwNumberOfProcessors - 1);
@@ -1603,6 +1646,8 @@ MeshBakerStatus MeshBaker::Update(const Camera& camera, uint32 screenWidth, uint
 
             const uint64 numGroupsX = (lightMapSize + (BakeGroupSizeX - 1)) / BakeGroupSizeX;
             const uint64 numGroupsY = (lightMapSize + (BakeGroupSizeY - 1)) / BakeGroupSizeY;
+            groupLocks.assign(size_t(numGroupsX * numGroupsY), 0);
+
             if(AppSettings::SupportsProgressiveIntegration(bakeMode, solveMode))
                 currNumBakeBatches = numGroupsX * numGroupsY * AppSettings::NumBakeSamples * AppSettings::NumBakeSamples;
             else
@@ -1676,6 +1721,8 @@ MeshBakerStatus MeshBaker::Update(const Camera& camera, uint32 screenWidth, uint
 
             const uint64 numGroupsX = (lightMapSize + (BakeGroupSizeX - 1)) / BakeGroupSizeX;
             const uint64 numGroupsY = (lightMapSize + (BakeGroupSizeY - 1)) / BakeGroupSizeY;
+            groupLocks.assign(size_t(numGroupsX * numGroupsY), 0);
+
             if(AppSettings::SupportsProgressiveIntegration(bakeMode, solveMode))
                 currNumBakeBatches = numGroupsX * numGroupsY * AppSettings::NumBakeSamples * AppSettings::NumBakeSamples;
             else

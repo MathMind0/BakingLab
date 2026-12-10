@@ -37,6 +37,7 @@ $errPath = Join-Path $env:TEMP 'bakinglab_bench.err'
 
 $seconds = @()
 $relRmse = @()
+$lowFreqRmse = @()
 
 for ($i = 1; $i -le $Repeat; $i++) {
     $process = Start-Process -FilePath $Exe -ArgumentList $benchArgs -WorkingDirectory $WorkDir `
@@ -58,6 +59,12 @@ for ($i = 1; $i -le $Repeat; $i++) {
         $relRmse += [double]$quality.Matches[0].Groups[2].Value
         Write-Host ("        {0}" -f $quality.Matches[0].Value.Trim())
     }
+
+    $lowFreq = $lines | Select-String 'quality: low_freq_rmse=([\d.]+)'
+    if ($lowFreq) {
+        $lowFreqRmse += [double]$lowFreq.Matches[0].Groups[1].Value
+        Write-Host ("        {0}" -f $lowFreq.Matches[0].Value.Trim())
+    }
 }
 
 if ($seconds.Count -gt 0) {
@@ -68,4 +75,9 @@ if ($seconds.Count -gt 0) {
 if ($relRmse.Count -gt 0) {
     $sorted = $relRmse | Sort-Object
     Write-Host ("rel_rmse:     min={0:N6} median={1:N6} max={2:N6}" -f $sorted[0], $sorted[[int]($sorted.Count / 2)], $sorted[-1])
+}
+
+if ($lowFreqRmse.Count -gt 0) {
+    $sorted = $lowFreqRmse | Sort-Object
+    Write-Host ("low_freq_rmse: min={0:N6} median={1:N6} max={2:N6}" -f $sorted[0], $sorted[[int]($sorted.Count / 2)], $sorted[-1])
 }
