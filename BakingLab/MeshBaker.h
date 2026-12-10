@@ -22,6 +22,7 @@
 #include "PathTracer.h"
 #include "SharedConstants.h"
 #include "AppSettings.h"
+#include "BlueNoise.h"
 
 namespace SampleFramework11
 {
@@ -116,6 +117,9 @@ public:
     // same group at different sample indices could overwrite each other's running average state.
     // The lock keeps the sample order inside a group strictly sequential. @SStudio paultang
     std::vector<LONG> groupLocks;
+
+    // Blue noise offsets used to rotate the sample set of each texel or bake group @SStudio paultang
+    BlueNoiseMask blueNoise;
 
     // Read-only data shared with both bake and render threads
     BVHData sceneBVH;

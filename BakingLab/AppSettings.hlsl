@@ -200,6 +200,10 @@ static const int SolveModes_NNLS = 2;
 static const int SolveModes_RunningAverage = 3;
 static const int SolveModes_RunningAverageNN = 4;
 
+static const int BlueNoiseModes_Off = 0;
+static const int BlueNoiseModes_PerTexel = 1;
+static const int BlueNoiseModes_PerGroup = 2;
+
 static const int Scenes_Box = 0;
 static const int Scenes_WhiteRoom = 1;
 static const int Scenes_Sponza = 2;

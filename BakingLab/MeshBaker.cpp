@@ -605,6 +605,9 @@ struct BakeThreadContext
     // Group locks, one per bake group @SStudio paultang
     volatile LONG* GroupLocks = nullptr;
 
+    // Blue noise masks, null when the feature is unavailable @SStudio paultang
+    const BlueNoiseMask* BlueNoise = nullptr;
+
     void Init(FixedArray<Float4>* bakeOutput, const std::vector<IntegrationSamples>* samples,
               volatile int64* currBatch, const MeshBaker* meshBaker, uint64 newTag)
     {
@@ -626,6 +629,7 @@ struct BakeThreadContext
         CurrNumSamples = AppSettings::NumBakeSamples;
         Samples = samples;
         GroupLocks = const_cast<LONG*>(meshBaker->groupLocks.data());
+        BlueNoise = &meshBaker->blueNoise;
     }
 };
 
@@ -686,6 +690,27 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
 
     // Serialize the sample indices of a group so the progressive accumulators stay consistent
     GroupLock groupLock(context.GroupLocks + groupIdx);
+
+    // Blue noise rotation of the sample set.
+    //
+    // A Cranley-Patterson rotation translates the whole realization inside the unit square, so the
+    // sample distribution is untouched and only which realization a texel or group receives changes.
+    // The estimate stays unbiased; what moves is where the residual error ends up, which is what the
+    // light map filter sees. Per group also removes the sample table reuse, since the baker keeps
+    // only one table per thread and picks it with groupIdx % numThreads. @SStudio paultang
+    const BlueNoiseModes blueNoiseMode = AppSettings::BlueNoiseMode;
+
+    auto applyBlueNoise = [&](IntegrationSampleSet& set, Uint2 texelPos)
+    {
+        if(blueNoiseMode == BlueNoiseModes::Off || context.BlueNoise == nullptr)
+            return;
+
+        const Uint2 pos = (blueNoiseMode == BlueNoiseModes::PerGroup)
+                              ? Uint2(uint32(groupIdxX), uint32(groupIdxY)) : texelPos;
+
+        for(uint64 dimIdx = 0; dimIdx < NumIntegrationTypes; ++dimIdx)
+            set.Samples[dimIdx] = Frac(set.Samples[dimIdx] + context.BlueNoise->Offset(pos, dimIdx));
+    };
 
     const uint64 sqrtNumSamples = context.CurrNumSamples;
     const uint64 numSamplesPerTexel = sqrtNumSamples * sqrtNumSamples;
@@ -754,6 +779,7 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
 
                 IntegrationSampleSet sampleSet;
                 sampleSet.Init(integrationSamples, groupTexelIdx, sampleIdx);
+                applyBlueNoise(sampleSet, Uint2(bakePoint.TexelPos.x, bakePoint.TexelPos.y));
 
                 Float3x3 tangentFrame;
                 tangentFrame.SetXBasis(bakePoint.Tangent);
@@ -847,6 +873,7 @@ template<typename TBaker> static bool BakeDriver(BakeThreadContext& context, TBa
         {
             IntegrationSampleSet sampleSet;
             sampleSet.Init(integrationSamples, groupTexelIdx, sampleIdx);
+            applyBlueNoise(sampleSet, Uint2(bakePoint.TexelPos.x, bakePoint.TexelPos.y));
 
             // Create a random ray direction in tangent space, then convert to world space
             Float3 rayStart = bakePoint.Position;
@@ -1556,6 +1583,9 @@ void MeshBaker::Initialize(const BakeInputData& inputData)
     // Build the BVHs
     BuildBVH(*input.SceneModel, sceneBVH, input.Device, rtcDevice);
 
+    // Build the blue noise masks once; they only depend on the seed @SStudio paultang
+    blueNoise.Initialize(1u);
+
     renderSampleMode = AppSettings::RenderSampleMode;
     numRenderSamples = AppSettings::NumRenderSamples;
 
@@ -1834,7 +1864,8 @@ MeshBakerStatus MeshBaker::Update(const Camera& camera, uint32 screenWidth, uint
     // Change checks for baking only
     if(AppSettings::BakeDirectSunLight.Changed() || AppSettings::BakeDirectAreaLight.Changed()
         || AppSettings::BakeRussianRouletteDepth.Changed() || AppSettings::BakeRussianRouletteProbability.Changed()
-        || AppSettings::MaxBakePathLength.Changed() || AppSettings::SolveMode.Changed())
+        || AppSettings::MaxBakePathLength.Changed() || AppSettings::SolveMode.Changed()
+        || AppSettings::BlueNoiseMode.Changed())
     {
         InterlockedIncrement64(&bakeTag);
         currBakeBatch = 0;

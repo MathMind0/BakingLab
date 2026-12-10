@@ -29,6 +29,7 @@ Both profiles take `-Repeat` (default 3) and report min/median/max.
 | `-sampler=N` | Sample mode index, 4 = CMJ |
 | `-seed=N` | Seed for the integration samples and the per batch RNG |
 | `-threads=N` | Bake with exactly this many threads instead of `processor count - 1` |
+| `-bluenoise=N` | 0 = off (default), 1 = per texel rotation, 2 = per group rotation |
 | `-timeout=SEC` | Abort the bake and exit with code 2 after this many seconds |
 | `-label=TEXT` | Printed in the report |
 | `-out=PATH` | Writes the raw light map (magic BLMF, float4 texels, slice major) |
@@ -136,18 +137,21 @@ structure helps". Low frequency error, Box 64, minimum of 5 interleaved runs:
 | Box 128 | 4 | 1.1137 | 1.1146 | 1.1255 |
 | Box 128 | 8 | 0.6760 | 0.6767 | 0.6671 |
 
-The sign flips between configs and blue noise never separates from the white noise control. The
-change was reverted.
+The sign flips between configs and blue noise never separates from the white noise control.
 
 The reason it cannot help here: the CMJ pattern is already drawn per texel from `rng.RandomUint()`
 and the samples are shuffled, so neighbouring texels are already decorrelated before any dithering.
 There is no correlation left for blue noise to remove.
 
+Kept as a setting rather than removed, because the effect is visible rather than statistical: it
+does not reduce the error, it moves where the error sits, and that is worth judging by eye. Set
+`Blue Noise Mode` in the Baking group to `Per Texel` to try it. Default is `Off`.
+
 ### Blue noise dithering of per group sample tables
 
 Retried at the group level, since the baker keeps only `numThreads` sample tables and picks them
 with `groupIdx % numThreads`. Same outcome, again with a white noise control: +1.8%, -1.4% and +2.1%
-across three configs, sign flipping. Reverted.
+across three configs, sign flipping. Available as `Per Group` in the same setting.
 
 The confusing part is that the thread count really does change the result a lot (8 tables measure 7x
 worse than 63), but assigning each group its own rotation does not recover that. That difference

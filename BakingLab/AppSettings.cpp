@@ -187,6 +187,13 @@ static const char* SolveModesLabels[5] =
     "Running Average Non-Negative",
 };
 
+static const char* BlueNoiseModesLabels[3] =
+{
+    "Off",
+    "PerTexel",
+    "PerGroup",
+};
+
 static const char* ScenesLabels[3] =
 {
     "Box",
@@ -269,6 +276,7 @@ namespace AppSettings
     BakeModesSetting BakeMode;
     SolveModesSetting SolveMode;
     BoolSetting WorldSpaceBake;
+    BlueNoiseModesSetting BlueNoiseMode;
     ScenesSetting CurrentScene;
     BoolSetting EnableDiffuse;
     BoolSetting EnableSpecular;
@@ -540,6 +548,9 @@ namespace AppSettings
 
         WorldSpaceBake.Initialize(tweakBar, "WorldSpaceBake", "Baking", "World Space Bake", "If true, the sample points are baked in a world-space orientation instead of tangent space (SH and SG bake modes only)", false);
         Settings.AddSetting(&WorldSpaceBake);
+
+        BlueNoiseMode.Initialize(tweakBar, "BlueNoiseMode", "Baking", "Blue Noise Mode", "Rotates each sample set by a blue noise offset, which moves the residual error around instead of reducing it. Per Texel gives every texel its own realization; Per Group gives every 8x8 bake group its own, which also removes the sample table reuse between groups.", BlueNoiseModes::Off, 3, BlueNoiseModesLabels);
+        Settings.AddSetting(&BlueNoiseMode);
 
         CurrentScene.Initialize(tweakBar, "CurrentScene", "Scene", "Current Scene", "", Scenes::Box, 3, ScenesLabels);
         Settings.AddSetting(&CurrentScene);

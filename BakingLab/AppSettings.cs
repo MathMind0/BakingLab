@@ -202,6 +202,13 @@ enum SampleModes
     CMJ = 4,
 }
 
+enum BlueNoiseModes
+{
+    Off = 0,
+    PerTexel = 1,
+    PerGroup = 2,
+}
+
 enum LightUnits
 {
     Luminance = 0,
@@ -715,6 +722,11 @@ public class Settings
 
         [HelpText("If true, the sample points are baked in a world-space orientation instead of tangent space (SH and SG bake modes only)")]
         bool WorldSpaceBake = false;
+
+        [HelpText("Rotates each sample set by a blue noise offset, which moves the residual error around instead of reducing it. Per Texel gives every texel its own realization; Per Group gives every 8x8 bake group its own, which also removes the sample table reuse between groups.")]
+        [UseAsShaderConstant(false)]
+        [DisplayName("Blue Noise Mode")]
+        BlueNoiseModes BlueNoiseMode = BlueNoiseModes.Off;
     }
 
     [ExpandGroup(false)]

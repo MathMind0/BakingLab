@@ -149,6 +149,7 @@
     <ClCompile Include="PostProcessor.cpp" />
     <ClCompile Include="SG.cpp" />
     <ClCompile Include="Benchmark.cpp" />
+    <ClCompile Include="BlueNoise.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\SampleFramework11\v1.02\App.h" />
@@ -201,6 +202,7 @@
     <ClInclude Include="SG.h" />
     <ClInclude Include="SharedConstants.h" />
     <ClInclude Include="Benchmark.h" />
+    <ClInclude Include="BlueNoise.h" />
   </ItemGroup>
   <ItemGroup>
     <CustomBuild Include="AppSettings.cs">

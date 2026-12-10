@@ -595,6 +595,9 @@ void BakingLab::ApplyBenchmarkSettings()
     AppSettings::ShowBakeDataVisualizer.SetValue(false);
     AppSettings::EnableTemporalAA.SetValue(false);
 
+    if(benchOptions.BlueNoiseMode >= 0)
+        AppSettings::BlueNoiseMode.SetValue(BlueNoiseModes(benchOptions.BlueNoiseMode));
+
     if(benchOptions.Label.empty() == false)
         printf("[bench] label=%ws\n", benchOptions.Label.c_str());
 

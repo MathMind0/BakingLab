@@ -261,6 +261,17 @@ enum class SolveModes
 
 typedef EnumSettingT<SolveModes> SolveModesSetting;
 
+enum class BlueNoiseModes
+{
+    Off = 0,
+    PerTexel = 1,
+    PerGroup = 2,
+
+    NumValues
+};
+
+typedef EnumSettingT<BlueNoiseModes> BlueNoiseModesSetting;
+
 enum class Scenes
 {
     Box = 0,
@@ -351,6 +362,7 @@ namespace AppSettings
     extern BakeModesSetting BakeMode;
     extern SolveModesSetting SolveMode;
     extern BoolSetting WorldSpaceBake;
+    extern BlueNoiseModesSetting BlueNoiseMode;
     extern ScenesSetting CurrentScene;
     extern BoolSetting EnableDiffuse;
     extern BoolSetting EnableSpecular;

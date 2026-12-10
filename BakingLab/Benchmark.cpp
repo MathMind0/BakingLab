@@ -142,6 +142,8 @@ bool ParseCommandLine(const wchar* commandLine)
             Options.ReferencePath = value;
         else if(key == L"threads")
             Options.NumThreads = ToInt(value, 0);
+        else if(key == L"bluenoise")
+            Options.BlueNoiseMode = ToInt(value, -1);
     }
 
     if(Options.Enabled == false)

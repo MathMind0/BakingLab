@@ -43,6 +43,9 @@ struct BenchmarkOptions
     // 0 keeps the automatic thread count, otherwise the bake runs with exactly this many threads
     int32 NumThreads = 0;
 
+    // -1 leaves the setting untouched, otherwise selects a BlueNoiseModes value
+    int32 BlueNoiseMode = -1;
+
     std::wstring Label;
     std::wstring OutputPath;
     std::wstring ReferencePath;
