@@ -168,3 +168,6 @@ imgui.ini
 
 # Sublime
 *.sublime-workspace
+Docs/GIBasis/
+BakingLab/.idea/
+_refs

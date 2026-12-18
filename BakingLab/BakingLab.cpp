@@ -49,8 +49,8 @@ static const wchar* ScenePaths[] =
     L"..\\Content\\Models\\Sponza\\Sponza_Lightmap.fbx",
 };
 
-static const Float3 SceneCameraPositions[] = { Float3(0.0f, 2.5f, -15.0f), Float3(0.0f, 2.5f, 0.0f), Float3(-5.12373829f, 13.8305235f, -0.463505715f) };
-static const Float2 SceneCameraRotations[] = { Float2(0.0f, 0.0f), Float2(0.0f, Pi), Float2(0.414238036f, 1.39585948f) };
+static const Float3 SceneCameraPositions[] = { Float3(0.0f, 20.0f, -42.0f), Float3(0.0f, 2.5f, 0.0f), Float3(-5.12373829f, 13.8305235f, -0.463505715f) };
+static const Float2 SceneCameraRotations[] = { Float2(0.42f, 0.0f), Float2(0.0f, Pi), Float2(0.414238036f, 1.39585948f) };
 static const float SceneAlbedoScales[] = { 0.5f, 0.5f, 1.0f };
 
 StaticAssert_(ArraySize_(ScenePaths) >= uint64(Scenes::NumValues));
@@ -522,7 +522,9 @@ void BakingLab::Initialize()
     Model& currentModel = sceneModels[AppSettings::CurrentScene.Value()];
     meshRenderer.Initialize(device, deviceManager.ImmediateContext(), &currentModel);
 
-    camera.SetPosition(Float3(0.0f, 2.5f, -15.0f));
+    camera.SetPosition(Float3(0.0f, 20.0f, -42.0f));
+    camera.SetXRotation(0.42f);
+    camera.SetYRotation(0.0f);
 
     skybox.Initialize(device);
 
